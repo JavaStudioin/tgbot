@@ -1,0 +1,602 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Home, ClipboardList, Gift, User, Play, Zap, Wallet, Settings, 
+  Eye, ChevronRight, CheckCircle, XCircle, Clock, Shield, Plus,
+  Upload, ToggleLeft, ToggleRight, LogOut, Crown, Share2, Users, Copy, 
+  Smartphone, MessageSquare, Check, AlertCircle
+} from 'lucide-react';
+
+export default function App() {
+  // ========= STATE =========
+  const [activeTab, setActiveTab] = useState('home');
+  const [isAdminMode, setIsAdminMode] = useState(false);
+  const [userPoints, setUserPoints] = useState(2450);
+  const [adsWatched, setAdsWatched] = useState(7);
+  const [withdrawalRequests, setWithdrawalRequests] = useState([
+    { id: 1, amount: 500, method: 'UPI', upiId: 'user@oksbi', status: 'pending', date: '2025-11-05' },
+    { id: 2, amount: 1200, method: 'Crypto', walletAddr: '0xAbc...789', status: 'approved', date: '2025-11-01' },
+  ]);
+  const [siteConfig, setSiteConfig] = useState({
+    logoUrl: 'https://placehold.co/120x30/4f46e5/white?text=Visheshan',
+    showTaskSection: true,
+    showAdsSection: true,
+    showWithdrawal: true,
+    showInviteSection: true, // ← NEW
+  });
+
+  // ========= NEW: INVITE STATE =========
+  const [referralCode] = useState('VSN7X9'); // Mock unique code
+  const [copied, setCopied] = useState(false);
+  const [inviteHistory] = useState([
+    { id: 1, friend: 'Rahul K.', status: 'confirmed', date: '2025-11-04', points: 100 },
+    { id: 2, friend: 'Priya M.', status: 'pending', date: '2025-11-06', points: 0 },
+    { id: 3, friend: 'Ankit S.', status: 'confirmed', date: '2025-10-30', points: 100 },
+  ]);
+
+  // ========= MOCK FUNCTIONS =========
+  const watchAd = () => {
+    setUserPoints(p => p + 50);
+    setAdsWatched(a => a + 1);
+    {/* SDK: ADS_SDK_WATCH_COMPLETE */}
+  };
+
+  const redeemPoints = (method) => {
+    if (userPoints < 100) return alert('⚠️ Minimum 100 points required');
+    const newReq = {
+      id: withdrawalRequests.length + 1,
+      amount: 100,
+      method,
+      status: 'pending',
+      date: new Date().toISOString().split('T')[0],
+      ...(method === 'UPI' ? { upiId: 'user@oksbi' } : { walletAddr: '0x...' }),
+    };
+    setWithdrawalRequests([...withdrawalRequests, newReq]);
+    setUserPoints(p => p - 100);
+    {/* SDK: WITHDRAWAL_API_CALL */}
+    alert(`✅ Request submitted via ${method}!`);
+  };
+
+  const approveRequest = (id) => 
+    setWithdrawalRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'approved' } : r));
+  
+  const rejectRequest = (id) => 
+    setWithdrawalRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'rejected' } : r));
+
+  // ========= NEW: INVITE FUNCTIONS =========
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(`Join me on Visheshan! Use code: ${referralCode} → https://visheshan.app`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    {/* SDK: SHARE_INVITE_LINK */}
+  };
+
+  const shareVia = (platform) => {
+    const url = `https://visheshan.app?ref=${referralCode}`;
+    const text = `Hey! Earn points by watching ads on Visheshan. Use my code ${referralCode} for +50 bonus! 👉 ${url}`;
+    
+    if (platform === 'whatsapp' && window.ReactNativeWebView) {
+      // For React Native WebView
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'share', platform, text, url }));
+    } else if (navigator.share) {
+      navigator.share({ title: 'Visheshan Invite', text, url }).catch(() => alert('Sharing failed'));
+    } else {
+      copyToClipboard();
+      alert(`Link copied! Share via ${platform}`);
+    }
+    {/* SDK: SHARE_INVITE_LINK */}
+  };
+
+  // ========= UI HELPERS =========
+  const StatusBadge = ({ status }) => {
+    const cfg = {
+      pending: { bg: 'bg-yellow-100', text: 'text-yellow-800', icon: <Clock size={14} /> },
+      approved: { bg: 'bg-green-100', text: 'text-green-800', icon: <CheckCircle size={14} /> },
+      rejected: { bg: 'bg-red-100', text: 'text-red-800', icon: <XCircle size={14} /> },
+      confirmed: { bg: 'bg-green-100', text: 'text-green-800', icon: <Check size={14} /> },
+    }[status] || cfg.pending;
+    return (
+      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${cfg.bg} ${cfg.text}`}>
+        {cfg.icon} {status.charAt(0).toUpperCase() + status.slice(1)}
+      </span>
+    );
+  };
+
+  const NavItem = ({ id, icon: Icon, label, active }) => (
+    <button
+      onClick={() => setActiveTab(id)}
+      className={`flex flex-col items-center justify-center flex-1 py-2 px-1 text-xs ${
+        active ? 'text-indigo-600' : 'text-gray-500'
+      }`}
+    >
+      <Icon size={20} className={active ? 'mb-1' : 'mb-1'} />
+      <span>{label}</span>
+    </button>
+  );
+
+  // ========= APP LAYOUT =========
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col max-w-md mx-auto md:h-screen md:border-x md:shadow-xl">
+      {/* App Header */}
+      <header className="bg-white border-b px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <img src={siteConfig.logoUrl} alt="Logo" className="h-6" />
+        </div>
+        <div className="flex items-center space-x-2">
+          <div className="flex items-center bg-indigo-50 px-2.5 py-1 rounded-full">
+            <Zap className="text-indigo-600" size={16} />
+            <span className="font-semibold text-indigo-700 text-sm ml-1">{userPoints}</span>
+          </div>
+          <button 
+            onClick={() => setIsAdminMode(!isAdminMode)}
+            className="p-1.5 text-gray-500 hover:text-indigo-600"
+            title="Toggle Admin Mode"
+          >
+            <Shield size={20} className={isAdminMode ? 'text-amber-500' : ''} />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 overflow-y-auto pb-16">
+        {/* ADMIN MODE OVERLAY */}
+        {isAdminMode && (
+          <div className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl">
+              <div className="bg-amber-500 p-4 text-center">
+                <Crown className="mx-auto text-white" size={28} />
+                <h3 className="text-white font-bold text-lg mt-2">Admin Controls</h3>
+              </div>
+              <div className="p-4 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">App Logo</label>
+                  <div className="flex items-center space-x-3">
+                    <img src={siteConfig.logoUrl} alt="Logo" className="h-8" />
+                    <button className="text-sm text-indigo-600 flex items-center">
+                      <Upload size={14} className="mr-1" /> Change
+                    </button>
+                  </div>
+                  {/* SDK: ADMIN_LOGO_UPLOAD */}
+                </div>
+
+                <div className="space-y-3">
+                  <h4 className="font-medium text-gray-900">Section Visibility</h4>
+                  {[
+                    { key: 'showAdsSection', label: 'Featured Ads' },
+                    { key: 'showTaskSection', label: 'Tasks' },
+                    { key: 'showWithdrawal', label: 'Redeem' },
+                    { key: 'showInviteSection', label: 'Invite & Earn' }, // ← NEW
+                  ].map(({ key, label }) => (
+                    <div key={key} className="flex justify-between items-center">
+                      <span className="text-sm">{label}</span>
+                      <button
+                        onClick={() => setSiteConfig(c => ({ ...c, [key]: !c[key] }))}
+                        className="flex items-center"
+                      >
+                        {siteConfig[key] ? <ToggleRight className="text-green-500" /> : <ToggleLeft className="text-gray-400" />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-4 border-t">
+                  <p className="text-xs text-gray-500 flex items-center">
+                    <Shield size={12} className="mr-1 text-amber-500" /> Admin mode active
+                  </p>
+                </div>
+              </div>
+              <div className="bg-gray-50 px-4 py-3 flex">
+                <button
+                  onClick={() => setIsAdminMode(false)}
+                  className="w-full bg-indigo-600 text-white py-2 rounded-lg font-medium"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* HOME */}
+        {activeTab === 'home' && (
+          <div className="px-4 py-4">
+            {/* Balance Card */}
+            <div className="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-5 text-white mb-5">
+              <p className="text-indigo-100 text-sm">Your Balance</p>
+              <div className="flex items-end justify-between mt-1">
+                <div>
+                  <span className="text-3xl font-bold">{userPoints}</span>
+                  <span className="text-indigo-200 ml-1">pts</span>
+                </div>
+                <Zap size={32} className="opacity-80" />
+              </div>
+              <p className="text-indigo-100 text-sm mt-2">≈ ₹{Math.floor(userPoints / 10)}</p>
+            </div>
+
+            {/* Quick Actions */}
+            {siteConfig.showAdsSection && (
+              <div className="bg-white rounded-xl shadow-sm p-4 mb-5 border">
+                <h3 className="font-bold text-gray-900 mb-3 flex items-center">
+                  <Eye className="mr-2 text-indigo-600" size={20} /> Watch & Earn
+                </h3>
+                <div className="bg-indigo-50 rounded-lg p-4 text-center">
+                  <p className="text-gray-700 mb-2">Watch a 30-sec ad</p>
+                  <button
+                    onClick={watchAd}
+                    className="bg-white text-indigo-600 font-bold py-2.5 px-6 rounded-full flex items-center mx-auto shadow"
+                  >
+                    <Play size={16} className="mr-1.5" /> Watch Now
+                  </button>
+                  <p className="text-xs text-gray-500 mt-2">+50 points</p>
+                  {/* SDK: ADS_SDK_INIT */}
+                </div>
+              </div>
+            )}
+
+            {/* Stats */}
+            <div className="grid grid-cols-2 gap-3 mb-5">
+              <div className="bg-white rounded-xl p-4 text-center shadow-sm border">
+                <Eye className="mx-auto text-indigo-500 mb-2" size={24} />
+                <p className="text-lg font-bold text-gray-900">{adsWatched}</p>
+                <p className="text-xs text-gray-500">Ads Watched</p>
+              </div>
+              <div className="bg-white rounded-xl p-4 text-center shadow-sm border">
+                <Wallet className="mx-auto text-green-500 mb-2" size={24} />
+                <p className="text-lg font-bold text-gray-900">₹{Math.floor(userPoints / 10)}</p>
+                <p className="text-xs text-gray-500">Redeemable</p>
+              </div>
+            </div>
+
+            {/* CTA Cards */}
+            <div className="space-y-3">
+              <div 
+                onClick={() => setActiveTab('tasks')}
+                className="bg-white rounded-xl p-4 flex justify-between items-center shadow-sm border"
+              >
+                <div className="flex items-center">
+                  <div className="bg-amber-100 p-2.5 rounded-lg mr-3">
+                    <ClipboardList className="text-amber-600" size={20} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">Daily Tasks</p>
+                    <p className="text-xs text-gray-500">Complete for bonus points</p>
+                  </div>
+                </div>
+                <ChevronRight className="text-gray-400" size={20} />
+              </div>
+
+              {siteConfig.showInviteSection && (
+                <div 
+                  onClick={() => setActiveTab('invite')}
+                  className="bg-white rounded-xl p-4 flex justify-between items-center shadow-sm border"
+                >
+                  <div className="flex items-center">
+                    <div className="bg-green-100 p-2.5 rounded-lg mr-3">
+                      <Users className="text-green-600" size={20} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-gray-900">Invite & Earn</p>
+                      <p className="text-xs text-gray-500">Get 100 pts per friend</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="text-gray-400" size={20} />
+                </div>
+              )}
+
+              <div 
+                onClick={() => setActiveTab('rewards')}
+                className="bg-white rounded-xl p-4 flex justify-between items-center shadow-sm border"
+              >
+                <div className="flex items-center">
+                  <div className="bg-purple-100 p-2.5 rounded-lg mr-3">
+                    <Gift className="text-purple-600" size={20} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">Redeem Rewards</p>
+                    <p className="text-xs text-gray-500">UPI or Crypto</p>
+                  </div>
+                </div>
+                <ChevronRight className="text-gray-400" size={20} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TASKS */}
+        {activeTab === 'tasks' && siteConfig.showTaskSection && (
+          <div className="px-4 py-4">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Daily Tasks</h2>
+            <div className="space-y-3">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="bg-white rounded-xl p-4 shadow-sm border">
+                  <div className="flex items-start">
+                    <div className="bg-indigo-100 p-2 rounded-lg mr-3 mt-0.5">
+                      <Play className="text-indigo-600" size={18} />
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-medium text-gray-900">Watch Ad #{i}</h3>
+                      <p className="text-sm text-gray-500 mb-3">Earn 50 points instantly</p>
+                      <button
+                        onClick={watchAd}
+                        className="text-indigo-600 font-medium text-sm flex items-center"
+                      >
+                        Watch Now <ChevronRight size={16} className="ml-1" />
+                      </button>
+                    </div>
+                    <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-2.5 py-1 rounded-full">
+                      +50
+                    </span>
+                  </div>
+                </div>
+              ))}
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <div className="flex items-start">
+                  <div className="bg-amber-100 p-2 rounded-lg mr-3 mt-0.5">
+                    <Plus className="text-amber-600" size={18} />
+                  </div>
+                  <div>
+                    <h3 className="font-medium text-gray-900">More Tasks Coming Soon</h3>
+                    <p className="text-sm text-gray-600">Check back tomorrow!</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* REWARDS */}
+        {activeTab === 'rewards' && siteConfig.showWithdrawal && (
+          <div className="px-4 py-4">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Redeem Points</h2>
+            <p className="text-gray-600 text-sm mb-5">
+              Minimum 100 points required. 100 pts = ₹10 (UPI) or USDT 1 (Crypto).
+            </p>
+
+            <div className="space-y-4">
+              {/* UPI */}
+              <div className="bg-white rounded-xl p-4 shadow-sm border">
+                <div className="flex items-center mb-3">
+                  <div className="bg-blue-100 p-2 rounded-lg mr-3">
+                    <Wallet className="text-blue-600" size={20} />
+                  </div>
+                  <h3 className="font-bold text-gray-900">UPI Transfer</h3>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Enter UPI ID (e.g., user@oksbi)"
+                  defaultValue="user@oksbi"
+                  className="w-full text-sm px-3 py-2.5 border border-gray-300 rounded-lg mb-3 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+                <button
+                  onClick={() => redeemPoints('UPI')}
+                  disabled={userPoints < 100}
+                  className={`w-full py-2.5 rounded-lg font-medium ${
+                    userPoints >= 100 
+                      ? 'bg-green-600 hover:bg-green-700 text-white' 
+                      : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  Redeem 100 Points (₹10)
+                </button>
+              </div>
+
+              {/* Crypto */}
+              <div className="bg-white rounded-xl p-4 shadow-sm border">
+                <div className="flex items-center mb-3">
+                  <div className="bg-purple-100 p-2 rounded-lg mr-3">
+                    <Wallet className="text-purple-600" size={20} />
+                  </div>
+                  <h3 className="font-bold text-gray-900">Crypto Wallet</h3>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Enter Wallet Address"
+                  defaultValue="0xAbc...789"
+                  className="w-full text-sm px-3 py-2.5 border border-gray-300 rounded-lg mb-3 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+                <button
+                  onClick={() => redeemPoints('Crypto')}
+                  disabled={userPoints < 100}
+                  className={`w-full py-2.5 rounded-lg font-medium ${
+                    userPoints >= 100 
+                      ? 'bg-purple-600 hover:bg-purple-700 text-white' 
+                      : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                  }`}
+                >
+                  Redeem 100 Points (USDT)
+                </button>
+              </div>
+            </div>
+
+            {/* History */}
+            <div className="mt-6">
+              <h3 className="font-bold text-gray-900 mb-3">Recent Requests</h3>
+              {withdrawalRequests.slice(0, 3).map(req => (
+                <div key={req.id} className="bg-gray-50 rounded-lg p-3 mb-2">
+                  <div className="flex justify-between">
+                    <span className="font-medium">₹{req.amount / 10}</span>
+                    <StatusBadge status={req.status} />
+                  </div>
+                  <p className="text-xs text-gray-500">{req.method} • {req.date}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* PROFILE */}
+        {activeTab === 'profile' && (
+          <div className="px-4 py-4">
+            <div className="bg-white rounded-xl p-4 mb-5 text-center shadow-sm border">
+              <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <User className="text-indigo-600" size={28} />
+              </div>
+              <h3 className="font-bold text-gray-900">User #1024</h3>
+              <p className="text-sm text-gray-500">user@example.com</p>
+            </div>
+
+            {/* Stats */}
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <div className="bg-white rounded-lg p-3 text-center border">
+                <p className="text-lg font-bold text-gray-900">{userPoints}</p>
+                <p className="text-xs text-gray-500">Points</p>
+              </div>
+              <div className="bg-white rounded-lg p-3 text-center border">
+                <p className="text-lg font-bold text-gray-900">{adsWatched}</p>
+                <p className="text-xs text-gray-500">Ads</p>
+              </div>
+              <div className="bg-white rounded-lg p-3 text-center border">
+                <p className="text-lg font-bold text-gray-900">{withdrawalRequests.length}</p>
+                <p className="text-xs text-gray-500">Withdrawals</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div 
+                onClick={() => setActiveTab('invite')}
+                className="bg-white rounded-xl p-4 flex justify-between items-center shadow-sm border"
+              >
+                <div className="flex items-center">
+                  <div className="bg-green-100 p-2.5 rounded-lg mr-3">
+                    <Share2 className="text-green-600" size={20} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-gray-900">Invite & Earn</p>
+                    <p className="text-xs text-gray-500">{inviteHistory.filter(i => i.status === 'confirmed').length} friends joined</p>
+                  </div>
+                </div>
+                <ChevronRight className="text-gray-400" size={20} />
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                <div className="flex items-start">
+                  <AlertCircle className="text-amber-600 mt-0.5 mr-2 flex-shrink-0" size={18} />
+                  <p className="text-xs text-amber-700">
+                    <strong>Tier Bonus:</strong> Invite 5 friends → unlock +20% ad rewards!
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => alert('Logout feature ready for SDK')}
+              className="w-full mt-6 flex items-center justify-center py-3 bg-gray-100 text-gray-700 rounded-xl font-medium"
+            >
+              <LogOut size={18} className="mr-2" /> Logout
+            </button>
+          </div>
+        )}
+
+        {/* INVITE & EARN — NEW SECTION */}
+        {activeTab === 'invite' && siteConfig.showInviteSection && (
+          <div className="px-4 py-4">
+            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
+              <Share2 className="mr-2 text-green-600" /> Invite & Earn
+            </h2>
+            
+            {/* Reward Banner */}
+            <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl p-5 text-white mb-5">
+              <h3 className="font-bold text-lg">🎁 You Both Win!</h3>
+              <div className="mt-2 space-y-1 text-sm">
+                <p>✅ You get <strong>100 pts</strong> per friend</p>
+                <p>✅ Friend gets <strong>50 pts</strong> on signup</p>
+              </div>
+            </div>
+
+            {/* Referral Code Card */}
+            <div className="bg-white rounded-xl p-4 mb-5 shadow-sm border">
+              <h3 className="font-bold text-gray-900 mb-2">Your Referral Code</h3>
+              <div className="flex items-center justify-between bg-gray-50 p-3 rounded-lg">
+                <code className="font-mono font-bold text-lg text-indigo-700">{referralCode}</code>
+                <button
+                  onClick={copyToClipboard}
+                  className="flex items-center text-indigo-600 font-medium"
+                >
+                  {copied ? <Check size={16} className="mr-1 text-green-600" /> : <Copy size={16} className="mr-1" />}
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Share this code or link. Reward credited after friend’s first ad watch.
+              </p>
+            </div>
+
+            {/* Share Options */}
+            <div className="bg-white rounded-xl p-4 mb-5 shadow-sm border">
+              <h3 className="font-bold text-gray-900 mb-3">Share With Friends</h3>
+              <div className="grid grid-cols-3 gap-3">
+                <button
+                  onClick={() => shareVia('whatsapp')}
+                  className="flex flex-col items-center justify-center p-3 bg-green-50 rounded-lg hover:bg-green-100"
+                >
+                  <Smartphone className="text-green-600" size={24} />
+                  <span className="text-xs mt-1">WhatsApp</span>
+                </button>
+                <button
+                  onClick={() => shareVia('sms')}
+                  className="flex flex-col items-center justify-center p-3 bg-blue-50 rounded-lg hover:bg-blue-100"
+                >
+                  <MessageSquare className="text-blue-600" size={24} />
+                  <span className="text-xs mt-1">SMS</span>
+                </button>
+                <button
+                  onClick={copyToClipboard}
+                  className="flex flex-col items-center justify-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100"
+                >
+                  <Copy className="text-gray-600" size={24} />
+                  <span className="text-xs mt-1">Copy Link</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Invite History */}
+            <div>
+              <div className="flex justify-between items-center mb-3">
+                <h3 className="font-bold text-gray-900">Invite History</h3>
+                <span className="text-sm text-gray-500">
+                  {inviteHistory.filter(i => i.status === 'confirmed').length} confirmed
+                </span>
+              </div>
+              <div className="space-y-2">
+                {inviteHistory.map(invite => (
+                  <div key={invite.id} className="bg-gray-50 rounded-lg p-3 flex justify-between items-center">
+                    <div>
+                      <p className="font-medium">{invite.friend}</p>
+                      <p className="text-xs text-gray-500">{invite.date}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {invite.status === 'confirmed' && (
+                        <span className="text-green-600 font-bold">+{invite.points}</span>
+                      )}
+                      <StatusBadge status={invite.status} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* SDK Notice */}
+            <div className="mt-6 p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+              <p className="text-xs text-indigo-700 flex items-center">
+                <Shield size={12} className="mr-1" /> Secure: Rewards require verified friend signup & first ad watch.
+                <span className="ml-1 font-medium">
+                  {/* SDK: REFERRAL_SIGNUP_TRACK | SDK: REFERRAL_REWARD_CREDIT */}
+                </span>
+              </p>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Bottom Navigation — Added Invite */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t py-2 px-2 flex justify-around">
+        <NavItem id="home" icon={Home} label="Home" active={activeTab === 'home'} />
+        <NavItem id="tasks" icon={ClipboardList} label="Tasks" active={activeTab === 'tasks'} />
+        {siteConfig.showInviteSection && (
+          <NavItem id="invite" icon={Share2} label="Invite" active={activeTab === 'invite'} />
+        )}
+        <NavItem id="rewards" icon={Gift} label="Rewards" active={activeTab === 'rewards'} />
+        <NavItem id="profile" icon={User} label="Profile" active={activeTab === 'profile'} />
+      </nav>
+    </div>
+  );
+}
